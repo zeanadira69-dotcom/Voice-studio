@@ -27,12 +27,15 @@ PVH.key=(tm)=>`<section class="card" id="keyCard">
       <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
     </summary>
     <div style="margin-top:14px">
-      <label class="f" for="key">Gemini API key</label>
-      <div class="row">
-        <input id="key" type="password" placeholder="AIza…" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label class="f" for="key">Gemini API key (boleh lebih dari satu)</label>
+      <div class="row" style="align-items:flex-start">
+        <textarea id="key" class="keybox" rows="2" placeholder="AIza… (satu key per baris)" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
         <button class="ib" id="eye" type="button" aria-label="Tampilkan key"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
       </div>
       <label class="chk"><input type="checkbox" id="remember"> Ingat key di perangkat ini</label>
+      <label class="chk"><input type="checkbox" id="eco" checked> Mode hemat otomatis saat limit (pindah ke Flash-Lite TTS)</label>
+      <p class="hint">Masukkan 2 atau 3 key, satu per baris. Kena limit, otomatis pindah ke mode hemat; masih limit, pindah ke key berikutnya. Kalau semua limit, tombol Lanjutkan melanjutkan dari baris yang belum jadi.</p>
+      <p class="hint" id="keyRoute"></p>
       <p class="hint">Key disimpan hanya di browser kamu dan dikirim langsung ke Google. Buat di <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.</p>
       <div class="sub"><label class="f" for="model">Model</label>
         <select id="model">

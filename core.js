@@ -31,13 +31,19 @@ const debounce=(f,ms)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>f(
 
 /* ---------- settings ---------- */
 const keyEl=$('#key'),modelEl=$('#model'),modelC=$('#modelCustom');
-function getKey(){return keyEl.value.trim()}
+const ECO_MODEL='gemini-3.8-flash-lite-tts';
+function getKeys(){return[...new Set(keyEl.value.split(/[\s,;]+/).map(s=>s.trim()).filter(Boolean))]}
+function getKey(){return getKeys()[0]||''}
+function ecoOn(){const e=$('#eco');return !e||e.checked}
 function getTextModel(){const t=$('#textModel');return (t&&t.value.trim())||'gemini-3.8-flash'}
 function getModel(){return modelEl.value==='__custom'?(modelC.value.trim()||'gemini-3.8-flash-tts'):modelEl.value}
+function modelsFor(){const m=getModel();return ecoOn()&&m!==ECO_MODEL?[m,ECO_MODEL]:[m]}
+function keyBadge(){const n=getKeys().length,o=$('#keyOk');o.hidden=!n;o.textContent=n>1?'● '+n+' KEY TERSIMPAN':'● TERSIMPAN';renderRoute()}
 function initSettings(){
   const remember=store.get('remember',false);$('#remember').checked=remember;
   if(remember){keyEl.value=store.get('key','')||''}
-  $('#keyOk').hidden=!getKey();$('#keyBox').open=!getKey();
+  if($('#eco'))$('#eco').checked=store.get('eco',true);
+  keyBadge();$('#keyBox').open=!getKey();
   const m=store.get('model','gemini-3.8-flash-tts');
   if([...modelEl.options].some(o=>o.value===m))modelEl.value=m;else{modelEl.value='__custom';modelC.value=m;modelC.hidden=false}
   if($('#textModel'))$('#textModel').value=store.get('textModel','gemini-3.8-flash');
@@ -46,16 +52,17 @@ function initSettings(){
   if($('#dict').value.trim())$('#dictBox').open=true;
 }
 function saveKey(){
-  const k=getKey();$('#keyOk').hidden=!k;
+  const k=keyEl.value.trim();keyBadge();
   if($('#remember').checked){store.set('remember',true);store.set('key',k)}else{store.set('remember',false);store.del('key')}
 }
 keyEl.addEventListener('input',debounce(saveKey,300));
 $('#remember').addEventListener('change',saveKey);
-$('#eye').addEventListener('click',()=>{keyEl.type=keyEl.type==='password'?'text':'password'});
-modelEl.addEventListener('change',()=>{modelC.hidden=modelEl.value!=='__custom';store.set('model',getModel())});
+$('#eye').addEventListener('click',()=>{keyEl.classList.toggle('show')});
+if($('#eco'))$('#eco').addEventListener('change',()=>{store.set('eco',$('#eco').checked);renderRoute()});
+modelEl.addEventListener('change',()=>{modelC.hidden=modelEl.value!=='__custom';store.set('model',getModel());renderRoute()});
 if($('#textModel'))$('#textModel').addEventListener('input',debounce(()=>store.set('textModel',getTextModel()),300));
 modelC.addEventListener('input',debounce(()=>store.set('model',getModel()),300));
-$('#forget').addEventListener('click',()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('pv.')).forEach(k=>localStorage.removeItem(k))}catch{}keyEl.value='';$('#remember').checked=false;$('#keyOk').hidden=true;toast('Data tersimpan dihapus dari perangkat ini.','ok')});
+$('#forget').addEventListener('click',()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('pv.')).forEach(k=>localStorage.removeItem(k))}catch{}keyEl.value='';$('#remember').checked=false;if($('#eco'))$('#eco').checked=true;keyBadge();toast('Data tersimpan dihapus dari perangkat ini.','ok')});
 
 /* ---------- script / scenes ---------- */
 function splitLong(t){
@@ -166,7 +173,7 @@ function wavBlob(pcm,rate){
 
 /* ---------- API ---------- */
 const API='https://generativelanguage.googleapis.com/v1beta/interactions';
-function httpErr(st,msg){const e=httpErr0(st,msg);e.status=st;e.keyBad=st===400&&/api key/i.test(msg||'');return e}
+function httpErr(st,msg){const e=httpErr0(st,msg);e.status=st;e.raw=msg||'';e.keyBad=st===400&&/api key/i.test(msg||'');return e}
 function httpErr0(st,msg){
   const m=msg||'';
   if(st===400&&/api key/i.test(m))return new Error('API key tidak valid. Periksa lagi key kamu.');
@@ -176,8 +183,37 @@ function httpErr0(st,msg){
   if(st===429)return new Error('Limit/kuota Gemini tercapai. Tunggu sekitar 1 menit lalu klik Ulang.');
   return new Error('Server Google bermasalah ('+st+'). '+m.slice(0,120));
 }
-async function callApi(url,body,signal,onWait){
-  const key=getKey();let last;
+/* Router key & model (mirip 9router): tiap request mencoba jalur berurutan
+   key 1 utama -> key 1 hemat -> key 2 utama -> key 2 hemat ... Jalur yang kena limit
+   masuk cooldown dan dilewati, jalur yang ditolak (key salah) dibuang sampai halaman dimuat ulang. */
+const RT={cool:new Map(),dead:new Set(),used:null};
+const rid=(k,m)=>k+'|'+m;
+const rtOk=(c,now)=>!RT.dead.has(c.k)&&!RT.dead.has(c.id)&&(RT.cool.get(c.id)||0)<=now;
+const routeAll=(keys,ms)=>keys.flatMap((k,ki)=>ms.map((m,mi)=>({k,ki,m,mi,id:rid(k,m)})));
+const lab=c=>'key '+(c.ki+1)+(c.mi?' (hemat)':'');
+function coolMs(e){
+  if(/per ?day|daily/i.test(e.raw||''))return 3*3600*1000;
+  const m=/retry in ([\d.]+)\s*s/i.exec(e.raw||'');
+  return Math.min(120,m?Math.ceil(+m[1])+1:60)*1000;
+}
+function renderRoute(){
+  const el=$('#keyRoute');if(!el)return;
+  const L=routeAll(getKeys(),modelsFor()),now=Date.now();
+  if(!L.length){el.textContent='';return}
+  el.textContent='Jalur: '+L.map(c=>{
+    let s='Key '+(c.ki+1)+(c.mi?' hemat':'');
+    if(RT.dead.has(c.k)||RT.dead.has(c.id))s+=' (tidak bisa dipakai)';
+    else{const w=(RT.cool.get(c.id)||0)-now;if(w>0)s+=' (limit '+Math.ceil(w/1000)+' dtk)'}
+    return s;
+  }).join(' → ');
+}
+function limitErr(last){
+  if(last&&last.status&&last.status!==429)return last;
+  const e=new Error(getKeys().length>1||ecoOn()?'Semua key dan mode hemat kena limit. Tunggu sekitar 1 menit atau tambah key lain, lalu klik Lanjutkan.':'Limit/kuota Gemini tercapai. Tunggu sekitar 1 menit lalu klik Ulang.');
+  e.status=429;return e;
+}
+async function fetchOnce(url,body,key,signal,onWait){
+  let last;
   for(let a=0;a<3;a++){
     let res;
     try{res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body),signal})}
@@ -185,18 +221,55 @@ async function callApi(url,body,signal,onWait){
     if(res.ok)return await res.json();
     let msg='';try{msg=(await res.json()).error?.message||''}catch{}
     last=httpErr(res.status,msg);
-    if((res.status===429||res.status>=500)&&a<2){onWait&&onWait('Menunggu limit Google, mencoba lagi…');await sleep(5000*(a+1),signal);continue}
+    if(res.status>=500&&a<2){onWait&&onWait('Server Google sibuk, mencoba lagi…');await sleep(3000*(a+1),signal);continue}
     throw last;
   }
   throw last;
 }
+async function callApi(url,body,signal,onWait,models){
+  const ms=models&&models.length?models:[null],keys=getKeys();
+  if(!keys.length)throw new Error('Masukkan API key Gemini dulu.');
+  let last,rounds=0;
+  for(;;){
+    const all=routeAll(keys,ms);
+    for(let n=0;n<all.length;n++){
+      const c=all[n];if(!rtOk(c,Date.now()))continue;
+      try{
+        const j=await fetchOnce(url,c.m?{...body,model:c.m}:body,c.k,signal,onWait);
+        RT.used={ki:c.ki,eco:!!c.mi};renderRoute();return j;
+      }catch(e){
+        if(e.name==='AbortError')throw e;
+        last=e;if(!e.status)throw e;               // koneksi putus: pindah jalur tidak membantu
+        if(e.status===429)RT.cool.set(c.id,Date.now()+coolMs(e));
+        else if(e.status>=500)RT.cool.set(c.id,Date.now()+20000);
+        else if(e.keyBad)RT.dead.add(c.k);
+        else if(e.status===401||e.status===403||e.status===404)RT.dead.add(c.id);
+        else throw e;
+        renderRoute();
+        const nx=all.slice(n+1).find(x=>rtOk(x,Date.now()));
+        if(nx&&onWait){
+          const why=e.status===429?'Limit':e.status>=500?'Server sibuk':'Ditolak';
+          onWait(why+' di '+lab(c)+', pindah ke '+(nx.ki===c.ki?'mode hemat':lab(nx))+'…');
+        }
+      }
+    }
+    const now=Date.now(),viable=all.filter(c=>!RT.dead.has(c.k)&&!RT.dead.has(c.id));
+    if(!viable.length)throw last||limitErr();
+    const wait=Math.max(1000,Math.min(...viable.map(c=>(RT.cool.get(c.id)||0)-now)));
+    if(wait>70000||rounds>=3)throw limitErr(last);
+    rounds++;onWait&&onWait('Semua jalur kena limit, menunggu '+Math.ceil(wait/1000)+' dtk…');
+    await sleep(wait,signal);
+  }
+}
+function resetRoute(){RT.cool.clear();RT.dead.clear();renderRoute()}   // klik Generate/Lanjutkan = coba lagi semua jalur
+function viaNote(){const u=RT.used;return u?[u.ki?'key '+(u.ki+1):'',u.eco?'mode hemat':''].filter(Boolean).join(' · '):''}
 async function tts(text,style,voice,signal,onWait){
   const content={type:'text',text};
   if(style)content.annotations=[{type:'speech_metadata',style}];
   const body={model:getModel(),input:[{type:'user_input',content:[content]}],response_format:{type:'audio'},generation_config:{speech_config:[{voice}]}};
-  const j=await callApi(API,body,signal,onWait);const au=findAudio(j);
+  const j=await callApi(API,body,signal,onWait,modelsFor());const au=findAudio(j);
   if(!au)throw new Error('Respons tidak berisi audio. Coba model lain atau kosongkan gaya.');
-  return decodeAudio(au);
+  const r=decodeAudio(au);r.via=viaNote();return r;
 }
 
 /* ---------- generate ---------- */
@@ -209,14 +282,15 @@ async function genScene(i,onWait){
   const sc=S.scenes[i];sc.busy=true;sc.err=null;sc.wait='';sceneUI(i);
   try{
     const r=HK.resolve?HK.resolve(sc):null;
-    const {pcm,rate}=await tts(applyDict(($('#sc'+i+' textarea')||{}).value||sc.text),r?r.style:styleStr(),r?r.voice:S.voice,S.abort&&S.abort.signal,w=>{sc.wait=w;sceneUI(i)});
-    sc.pcm=pcm;S.rate=rate;sc.sig=r?r.sig:'';
+    const {pcm,rate,via}=await tts(applyDict(($('#sc'+i+' textarea')||{}).value||sc.text),r?r.style:styleStr(),r?r.voice:S.voice,S.abort&&S.abort.signal,w=>{sc.wait=w;sceneUI(i)});
+    sc.pcm=pcm;S.rate=rate;sc.via=via||'';sc.sig=r?r.sig:'';
   }catch(e){sc.err=e.name==='AbortError'?'Dibatalkan.':e.message}
   sc.busy=false;sc.wait='';rebuild();
 }
 async function generateAll(){
   if(S.busy){S.abort&&S.abort.abort();return}
   if(needKey())return;
+  resetRoute();
   const parts=parseScenes();if(!parts.length){toast('Naskah masih kosong.','err');$('#script').focus();return}
   if(audio&&!audio.paused)audio.pause();
   if(canResume()){
@@ -255,6 +329,7 @@ async function runQueue(start,forced,fresh){
 }
 async function redoScene(i){
   if(S.busy||S.imported||needKey())return;
+  resetRoute();
   S.abort=new AbortController();setBusy(true);
   audio.pause();
   const rest=S.scenes.slice(i+1).some(s=>!s.pcm);
@@ -326,7 +401,7 @@ function sceneUI(i){
   const st=d.querySelector('.st');
   if(s.busy){st.className='st go';st.innerHTML='<span class="spin"></span>'+(s.wait||'Menghasilkan suara…')}
   else if(s.err){st.className='st err';st.textContent=s.err}
-  else if(s.pcm){st.className='st';st.textContent='Siap · mulai '+fmt(s.start)+' · suara '+s.dur.toFixed(1)+' dtk'+(STORY?'':' · gambar '+clipFmt(i)+' dtk')}
+  else if(s.pcm){st.className='st';st.textContent='Siap · mulai '+fmt(s.start)+' · suara '+s.dur.toFixed(1)+' dtk'+(STORY?'':' · gambar '+clipFmt(i)+' dtk')+(s.via?' · '+s.via:'')}
   else{st.className='st';st.textContent='Menunggu giliran'}
   d.querySelector('[data-a=play]').disabled=!s.pcm;d.querySelector('[data-a=dl]').disabled=!s.pcm;
   d.querySelector('[data-a=redo]').disabled=s.busy||!!S.imported;

@@ -150,3 +150,5 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin:26px 0 0}
 .cgrid select{padding:11px 10px;border-radius:12px;box-shadow:var(--inset-s);font-size:15px;min-width:0}
 .unk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;line-height:1.5}
 body[data-page=story] .tl{display:none}
+.keybox{min-height:64px;flex:1;min-width:0;font:14px/1.5 var(--mono);-webkit-text-security:disc;text-security:disc;resize:vertical}
+.keybox.show{-webkit-text-security:none;text-security:none}
