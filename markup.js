@@ -6,7 +6,9 @@ PVH.ico={
   light:SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
   dark:SVG('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>')
 };
-PVH.header=page=>`<div class="topbar">${page==='studio'?'<a class="btn sm" href="./index.html">← AI Voice</a>':'<a class="btn sm" href="./studio.html">Voice + Visual →</a>'}<span class="sp"></span>
+PVH.pages=[['voice','index.html','AI Voice'],['studio','studio.html','Voice + Visual'],['story','cerita.html','Cerita']];
+PVH.sub={voice:'Naskah jadi suara · Gemini TTS',studio:'Voice + Visual · Shorts 9:16',story:'Cerita · banyak suara sekali generate'};
+PVH.header=page=>`<div class="topbar"><span class="sp"></span>
   <div class="theme" role="group" aria-label="Mode tampilan">
     <button type="button" data-m="auto" aria-label="Otomatis" title="Otomatis">${PVH.ico.auto}</button>
     <button type="button" data-m="light" aria-label="Terang" title="Terang">${PVH.ico.light}</button>
@@ -14,8 +16,9 @@ PVH.header=page=>`<div class="topbar">${page==='studio'?'<a class="btn sm" href=
   </div></div>
 <header>
   <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="url(#lg)" stroke-width="2.6" stroke-linecap="round"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0676ad"/><stop offset="1" stop-color="#2650d0"/></linearGradient></defs><path d="M5 10v4M9 6v12M13 9v6M17 4v16M21 9v6"/></svg></div>
-  <h1>Pono Voice</h1><p>${page==='studio'?'Voice + Visual · Shorts 9:16':'Naskah jadi suara · Gemini TTS'}</p>
-</header>`;
+  <h1>Pono Voice</h1><p>${PVH.sub[page]||PVH.sub.voice}</p>
+</header>
+<nav class="pages" aria-label="Halaman">${PVH.pages.map(([k,h,l])=>`<a href="./${h}"${k===page?' aria-current="page"':''}>${l}</a>`).join('')}</nav>`;
 PVH.key=(tm)=>`<section class="card" id="keyCard">
   <details id="keyBox" open>
     <summary>
@@ -172,9 +175,39 @@ PVH.pack=`<div data-tab="3" hidden>
   <div id="packList"></div>
 </section>
 </div>`;
+/* ---------- halaman Cerita (banyak suara) ---------- */
+PVH.cast=`<section class="card" id="castCard">
+  <div class="head"><span class="pill">Langkah 1</span><h2>Daftar pemeran</h2></div>
+  <div id="cast"></div>
+  <div class="row" style="margin-top:16px"><button class="btn sm" id="castAdd" type="button">+ Tambah pemeran</button></div>
+  <p class="hint">Tiap pemeran punya suara sendiri. Narator dipakai untuk teks penjelas cerita. Maksimal 8 pemeran, boleh diganti namanya (misalnya Budi, Sari).</p>
+</section>`;
+PVH.storyScript=`<section class="card">
+  <div class="head"><span class="pill">Langkah 2</span><h2>Tulis cerita</h2></div>
+  <label class="f">Ketuk untuk sisipkan nama pemeran</label>
+  <div class="chips" id="spk"></div>
+  <textarea id="script" aria-label="Naskah cerita" style="margin-top:14px;min-height:240px" placeholder="Malam itu hujan turun deras di desa kecil.&#10;&#10;Budi: Siapa di luar?&#10;Sari (bisik): Ini aku, Sari. Buka pintunya.&#10;Budi: Sari? Kamu kenapa malam-malam begini?"></textarea>
+  <div class="meta"><span id="sWords">0 kata</span><span id="sChars">0 karakter</span><span id="sDur">≈ 0 dtk</span><span id="sScenes">0 baris</span></div>
+  <div class="final unk" id="unk" hidden></div>
+  <p class="hint">Satu baris = satu ucapan, format <b>Nama: teks</b>. Teks tanpa nama (setelah baris kosong) dibaca Narator. Emosi per baris boleh ditulis di kurung, misalnya <b>Sari (bisik):</b>. Pilihan: ceria, serius, penasaran, bisik, santai, dramatis, tegas, hangat, antusias, atau tulis bebas.</p>
+</section>`;
+PVH.storyFx=`<section class="card">
+  <div class="head"><span class="pill">Langkah 3</span><h2>Tempo &amp; efek</h2></div>
+  <label class="f">Tempo</label>
+  <div class="seg" id="tempo"><button type="button" data-v="slow">Lambat</button><button type="button" data-v="normal">Normal</button><button type="button" data-v="fast">Cepat</button></div>
+  <div class="sub"><label class="f">Sisipkan efek (di posisi kursor)</label>
+    <div class="chips" id="tags"></div>
+  </div>
+</section>`;
+PVH.storyCtx=`<section class="card">
+  <div class="head"><span class="pill">Opsional</span><h2>Suasana cerita</h2></div>
+  <textarea id="ctx" aria-label="Suasana cerita" class="sm" placeholder="Dongeng malam hari, nada tenang dan hangat"></textarea>
+  <p class="hint">Berlaku untuk semua suara. Tulis singkat, cukup suasana atau cara bercerita.</p>
+</section>`;
 PVH.mount=function(){
   const page=document.body.dataset.page,hdr=document.getElementById('hdr'),app=document.getElementById('app'),studio=page==='studio';
   hdr.innerHTML=PVH.header(page);
+  if(page==='story'){app.innerHTML=PVH.key(false)+PVH.cast+PVH.storyScript+PVH.storyFx+PVH.storyCtx+PVH.dict+PVH.result;return}
   const base=PVH.key(studio)+PVH.script+PVH.voice+PVH.emo+PVH.ctx+PVH.dict;
   app.innerHTML=studio?PVH.tabs+'<div data-tab="1">'+base+PVH.imp+PVH.result+'</div>'+PVH.viz+PVH.pack:base+PVH.result;
 };

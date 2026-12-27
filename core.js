@@ -1,6 +1,8 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const HK={stats(){},rebuild(){},beforeKey(){},sceneRow(){}};
+/* Hook opsional yang diisi story.js (halaman Cerita): parse, decorate, resolve, stale, same, label, color, sub. */
+const STORY=document.body.dataset.page==='story',DK=STORY?'story_':'';
 const store={
   get(k,d){try{const v=localStorage.getItem('pv.'+k);return v==null?d:JSON.parse(v)}catch{return d}},
   set(k,v){try{localStorage.setItem('pv.'+k,JSON.stringify(v))}catch{}},
@@ -18,6 +20,7 @@ const S={gf:store.get('gf','all'),voice:store.get('voice','Kore'),emo:store.get(
   gap:store.get('gap',0.25),imported:null,scenes:[],rate:24000,busy:false,abort:null,stopAt:null,merged:null,url:null,peaks:null,total:0};
 const audio=new Audio(); audio.preload='auto';
 let preview=null;
+const sceneColor=i=>HK.color?HK.color(S.scenes[i],i):COLORS[i%COLORS.length];
 
 /* ---------- util ---------- */
 const sleep=(ms,sig)=>new Promise((res,rej)=>{const t=setTimeout(res,ms);sig&&sig.addEventListener('abort',()=>{clearTimeout(t);rej(new DOMException('Abort','AbortError'))},{once:true})});
@@ -38,7 +41,7 @@ function initSettings(){
   const m=store.get('model','gemini-3.8-flash-tts');
   if([...modelEl.options].some(o=>o.value===m))modelEl.value=m;else{modelEl.value='__custom';modelC.value=m;modelC.hidden=false}
   if($('#textModel'))$('#textModel').value=store.get('textModel','gemini-3.8-flash');
-  $('#script').value=store.get('script','');$('#ctx').value=store.get('ctx','');$('#dict').value=store.get('dict','');
+  $('#script').value=store.get(DK+'script','');$('#ctx').value=store.get(DK+'ctx','');$('#dict').value=store.get('dict','');
   $('#gap').value=String(S.gap);if($('#gap').value!==String(S.gap)){$('#gap').value='0.25';S.gap=0.25}
   if($('#dict').value.trim())$('#dictBox').open=true;
 }
@@ -61,7 +64,7 @@ function splitLong(t){
   for(const s of sents){if(cur&&(cur+s).length>MAXCHARS){out.push(cur.trim());cur=''}cur+=s}
   if(cur.trim())out.push(cur.trim());return out;
 }
-function parseScenes(){return $('#script').value.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean).flatMap(splitLong)}
+function parseScenes(){if(HK.parse)return HK.parse();return $('#script').value.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean).flatMap(splitLong)}
 function applyDict(text){
   const lines=$('#dict').value.split('\n');
   for(const ln of lines){
@@ -78,14 +81,14 @@ function styleStr(){
 function updateStats(){
   const t=$('#script').value;const words=(t.trim().match(/\S+/g)||[]).length;const sc=parseScenes().length;
   $('#sWords').textContent=words+' kata';$('#sChars').textContent=t.length+' karakter';
-  const d=Math.round(words/WPS);$('#sDur').textContent='≈ '+d+' dtk';$('#sScenes').textContent=sc+' adegan';
-  $('#bInfo').textContent=sc+' adegan · ≈ '+d+' dtk';
+  const d=Math.round(words/WPS),u=STORY?'baris':'adegan';$('#sDur').textContent='≈ '+d+' dtk';$('#sScenes').textContent=sc+' '+u;
+  $('#bInfo').textContent=sc+' '+u+' · ≈ '+d+' dtk';
   HK.stats();
   if(!S.busy)$('#goTxt').textContent=goLabel();
-  if(!S.busy)$('#bSub').textContent=sc?(VOICES.find(v=>v[0]===S.voice)||[])[0]+' · '+(EMOS.find(x=>x[0]===S.emo)||[])[1]:'Isi naskah dulu';
+  if(!S.busy)$('#bSub').textContent=HK.sub?HK.sub(sc):sc?(VOICES.find(v=>v[0]===S.voice)||[])[0]+' · '+(EMOS.find(x=>x[0]===S.emo)||[])[1]:'Isi naskah dulu';
 }
-function updateStyle(){const s=styleStr();$('#finalStyle').textContent='Gaya akhir: '+(s||'(kosong, suara netral)')}
-const saveDraft=debounce(()=>{store.set('script',$('#script').value);store.set('ctx',$('#ctx').value);store.set('dict',$('#dict').value)},400);
+function updateStyle(){const f=$('#finalStyle');if(!f)return;const s=styleStr();f.textContent='Gaya akhir: '+(s||'(kosong, suara netral)')}
+const saveDraft=debounce(()=>{store.set(DK+'script',$('#script').value);store.set(DK+'ctx',$('#ctx').value);store.set('dict',$('#dict').value)},400);
 $('#script').addEventListener('input',()=>{updateStats();saveDraft()});
 $('#ctx').addEventListener('input',()=>{updateStyle();saveDraft()});
 $('#dict').addEventListener('input',saveDraft);
@@ -104,8 +107,8 @@ function renderVoices(){
 document.querySelectorAll('#vGender button').forEach(b=>b.onclick=()=>{S.gf=b.dataset.v;store.set('gf',S.gf);syncGender();renderVoices()});
 function syncGender(){document.querySelectorAll('#vGender button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.gf))}
 function setVoiceSummary(){const v=VOICES.find(x=>x[0]===S.voice)||VOICES[3];$('#vName').textContent=v[0];$('#vDesc').textContent=GEN[v[2]]+' · '+v[1]}
-$('#vToggle').onclick=()=>{const h=$('#vWrap').hidden;$('#vWrap').hidden=!h;$('#vToggle').setAttribute('aria-expanded',h);$('#vToggle').textContent=h?'Tutup':'Ganti'};
-$('#vSearch').addEventListener('input',renderVoices);
+if($('#vToggle'))$('#vToggle').onclick=()=>{const h=$('#vWrap').hidden;$('#vWrap').hidden=!h;$('#vToggle').setAttribute('aria-expanded',h);$('#vToggle').textContent=h?'Tutup':'Ganti'};
+if($('#vSearch'))$('#vSearch').addEventListener('input',renderVoices);
 function renderEmo(){
   const c=$('#emo');c.innerHTML='';
   EMOS.forEach(([id,l])=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=l;b.setAttribute('aria-pressed',id===S.emo);
@@ -198,14 +201,16 @@ async function tts(text,style,voice,signal,onWait){
 
 /* ---------- generate ---------- */
 function needKey(){if(getKey())return false;HK.beforeKey();$('#keyBox').open=true;$('#keyCard').scrollIntoView({block:'center'});toast('Masukkan API key Gemini dulu.','err');return true}
-function canResume(){return !S.imported&&S.scenes.length>0&&S.scenes.some(s=>!s.pcm)&&(()=>{const p=parseScenes();return p.length===S.scenes.length&&p.every((t,i)=>t===S.scenes[i].text)})()}
-function goLabel(){return S.busy?'Batal':(canResume()?'Lanjutkan':(S.scenes.length?'Generate ulang':'Generate'))}
+const isStale=s=>!!(HK.stale&&HK.stale(s));
+function canResume(){return !S.imported&&S.scenes.length>0&&S.scenes.some(s=>!s.pcm||isStale(s))&&(()=>{const p=parseScenes();return p.length===S.scenes.length&&p.every((t,i)=>t===S.scenes[i].text&&(!HK.same||HK.same(S.scenes[i],i)))})()}
+function goLabel(){if(S.busy)return 'Batal';if(canResume())return S.scenes.every(s=>s.pcm)?'Perbarui suara':'Lanjutkan';return S.scenes.length?'Generate ulang':'Generate'}
 function setBusy(b){S.busy=b;$('#goTxt').textContent=goLabel();if(!b){$('#go').style.setProperty('--p','0%');updateStats()}}
 async function genScene(i,onWait){
   const sc=S.scenes[i];sc.busy=true;sc.err=null;sc.wait='';sceneUI(i);
   try{
-    const {pcm,rate}=await tts(applyDict(($('#sc'+i+' textarea')||{}).value||sc.text),styleStr(),S.voice,S.abort&&S.abort.signal,w=>{sc.wait=w;sceneUI(i)});
-    sc.pcm=pcm;S.rate=rate;
+    const r=HK.resolve?HK.resolve(sc):null;
+    const {pcm,rate}=await tts(applyDict(($('#sc'+i+' textarea')||{}).value||sc.text),r?r.style:styleStr(),r?r.voice:S.voice,S.abort&&S.abort.signal,w=>{sc.wait=w;sceneUI(i)});
+    sc.pcm=pcm;S.rate=rate;sc.sig=r?r.sig:'';
   }catch(e){sc.err=e.name==='AbortError'?'Dibatalkan.':e.message}
   sc.busy=false;sc.wait='';rebuild();
 }
@@ -216,26 +221,28 @@ async function generateAll(){
   if(audio&&!audio.paused)audio.pause();
   if(canResume()){
     S.abort=new AbortController();setBusy(true);
-    await runQueue(0);
+    await runQueue(0,-1,true);
     return;
   }
   S.imported=null;$('#gap').disabled=false;
   S.scenes=parts.map(t=>({text:t,pcm:null,err:null,busy:false,start:0,dur:0}));
+  if(HK.decorate)HK.decorate(S.scenes);
   buildScenesUI();$('#result').hidden=false;rebuild();
   S.abort=new AbortController();setBusy(true);
   $('#result').scrollIntoView({block:'start'});
-  await runQueue(0);
+  await runQueue(0,-1,true);
 }
 /* Generate berurutan mulai dari adegan `start`; adegan yang sudah punya suara dilewati
-   (kecuali `forced`). Berhenti di adegan pertama yang gagal, jadi setelah ganti API key
-   tinggal klik Lanjutkan / Ulang sekali, sisanya jalan otomatis. */
-async function runQueue(start,forced){
+   (kecuali `forced`, dan yang suaranya sudah kedaluwarsa bila `fresh`). Berhenti di adegan
+   pertama yang gagal, jadi setelah ganti API key tinggal klik Lanjutkan / Ulang sekali,
+   sisanya jalan otomatis. */
+async function runQueue(start,forced,fresh){
   const N=S.scenes.length;
   try{
     for(let i=start;i<N;i++){
-      if(S.scenes[i].pcm&&i!==forced)continue;
+      if(S.scenes[i].pcm&&i!==forced&&!(fresh&&isStale(S.scenes[i])))continue;
       const done=S.scenes.filter(s=>s.pcm).length;
-      $('#bSub').textContent='Adegan '+(i+1)+' dari '+N;
+      $('#bSub').textContent=(STORY?'Baris ':'Adegan ')+(i+1)+' dari '+N;
       $('#go').style.setProperty('--p',(done/N*100)+'%');
       await genScene(i);
       if(S.scenes[i].err)break;
@@ -283,7 +290,7 @@ function rebuild(){
 }
 function buildTimeline(){
   const tl=$('#tl');tl.innerHTML='';
-  S.scenes.forEach((s,i)=>{if(!s.pcm)return;const c=COLORS[i%COLORS.length];const b=document.createElement('button');b.type='button';
+  S.scenes.forEach((s,i)=>{if(!s.pcm)return;const c=sceneColor(i);const b=document.createElement('button');b.type='button';
     b.style.flex=Math.max(s.dur,.5)+' 1 0';b.innerHTML='<i class="dot" style="background:'+c+'"></i>A'+(i+1);b.setAttribute('aria-label','Putar adegan '+(i+1));b.onclick=()=>playScene(i);tl.appendChild(b)});
 }
 const ICO={play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',pause:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',
@@ -293,10 +300,11 @@ function buildScenesUI(){
   const box=$('#scenes');box.innerHTML='';
   S.scenes.forEach((s,i)=>{
     const d=document.createElement('div');d.className='scene';d.id='sc'+i;
-    d.innerHTML='<div class="top"><span class="dot" style="background:'+COLORS[i%COLORS.length]+'"></span><b>Adegan '+(i+1)+'</b><span class="t"></span>'+
+    d.innerHTML='<div class="top"><span class="dot" style="background:'+sceneColor(i)+'"></span><b>Adegan '+(i+1)+'</b><span class="t"></span>'+
       '<button class="ib" data-a="play" aria-label="Putar adegan">'+ICO.play+'</button><button class="ib" data-a="redo" aria-label="Generate ulang adegan">'+ICO.redo+'</button><button class="ib" data-a="dl" aria-label="Unduh adegan">'+ICO.dl+'</button></div>'+
       '<textarea spellcheck="false"></textarea><div class="st"></div>';
     d.querySelector('textarea').value=s.text;
+    if(HK.label)d.querySelector('.top b').textContent=HK.label(s,i);
     d.querySelector('[data-a=play]').onclick=()=>playScene(i);
     d.querySelector('[data-a=redo]').onclick=()=>redoScene(i);
     d.querySelector('[data-a=dl]').onclick=()=>{if(!s.pcm)return;saveBlob(wavBlob(s.pcm,S.rate),($('#fname').value.trim()||'naskah')+'-adegan'+(i+1)+'.wav')};
@@ -318,7 +326,7 @@ function sceneUI(i){
   const st=d.querySelector('.st');
   if(s.busy){st.className='st go';st.innerHTML='<span class="spin"></span>'+(s.wait||'Menghasilkan suara…')}
   else if(s.err){st.className='st err';st.textContent=s.err}
-  else if(s.pcm){st.className='st';st.textContent='Siap · mulai '+fmt(s.start)+' · suara '+s.dur.toFixed(1)+' dtk · gambar '+clipFmt(i)+' dtk'}
+  else if(s.pcm){st.className='st';st.textContent='Siap · mulai '+fmt(s.start)+' · suara '+s.dur.toFixed(1)+' dtk'+(STORY?'':' · gambar '+clipFmt(i)+' dtk')}
   else{st.className='st';st.textContent='Menunggu giliran'}
   d.querySelector('[data-a=play]').disabled=!s.pcm;d.querySelector('[data-a=dl]').disabled=!s.pcm;
   d.querySelector('[data-a=redo]').disabled=s.busy||!!S.imported;
@@ -334,7 +342,7 @@ function draw(){
   const bw=w/N,cur=audio.currentTime||0;
   for(let b=0;b<N;b++){
     const t=b/N*S.total;let si=S.scenes.findIndex(s=>s.pcm&&t>=s.start&&t<s.start+s.dur+S.gap);if(si<0)si=0;
-    ctx2.globalAlpha=t<=cur?1:.42;ctx2.fillStyle=COLORS[si%COLORS.length];
+    ctx2.globalAlpha=t<=cur?1:.42;ctx2.fillStyle=sceneColor(si);
     const bh=Math.max(2,S.peaks[b]*(h-14));ctx2.beginPath();ctx2.roundRect?ctx2.roundRect(b*bw+bw*.18,(h-bh)/2,bw*.64,bh,2):ctx2.rect(b*bw+bw*.18,(h-bh)/2,bw*.64,bh);ctx2.fill();
   }
   ctx2.globalAlpha=1;ctx2.fillStyle=getComputedStyle(document.body).color;ctx2.fillRect(Math.min(w-2,cur/S.total*w),0,2,h);
@@ -397,7 +405,7 @@ $('#dlMp3').onclick=async()=>{
 };
 
 /* ---------- voice test ---------- */
-$('#vTest').onclick=async()=>{
+if($('#vTest'))$('#vTest').onclick=async()=>{
   if(needKey())return;const b=$('#vTest');if(b.disabled)return;
   const first=parseScenes()[0]||'Halo, ini contoh suara untuk videomu.';const sample=first.slice(0,140);
   b.disabled=true;const old=b.innerHTML;b.innerHTML='<span class="spin"></span>';
@@ -409,7 +417,7 @@ $('#vTest').onclick=async()=>{
 
 
 /* ---------- init ---------- */
-initSettings();setVoiceSummary();syncGender();renderVoices();renderEmo();syncTempo();renderTags();updateStats();updateStyle();
+initSettings();if($('#vGrid')){setVoiceSummary();syncGender();renderVoices()}if($('#emo'))renderEmo();syncTempo();renderTags();updateStats();updateStyle();
 function syncTheme(){const m=PVTheme.get();document.querySelectorAll('.theme button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m))}
 document.querySelectorAll('.theme button').forEach(b=>b.addEventListener('click',()=>{PVTheme.set(b.dataset.m);syncTheme();draw()}));
 syncTheme();
