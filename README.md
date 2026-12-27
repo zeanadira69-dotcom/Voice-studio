@@ -2,26 +2,34 @@
 
 Naskah jadi suara (Gemini TTS) dan rencana visual per adegan untuk Shorts 9:16. Tanpa build, tanpa server, jalan di browser HP.
 
-## Dua halaman, satu alamat
+## Tiga halaman, satu alamat
 | Alamat | Isi |
 |---|---|
 | `/` | **AI Voice**: naskah, suara (label pria/wanita), emosi, konteks, kamus ejaan, hasil MP3/WAV, durasi gambar. Tombol "Voice + Visual →" di atas. |
 | `/studio` | **Voice + Visual**: tiga tab, yaitu 1 Naskah & suara, 2 Visual, 3 Paket CapCut. |
+| `/cerita` | **Cerita**: banyak suara (narator, pemeran 1, 2, dst.) sekali generate. |
 
-Pilihan tampilan (Otomatis / Terang / Gelap) ada di pojok kanan atas dan berlaku di kedua halaman.
-API key, naskah, dan pengaturan dibagi antar halaman (disimpan di browser).
+Pindah halaman lewat menu tiga tombol di bawah judul. Pilihan tampilan (Otomatis / Terang / Gelap) ada di pojok kanan atas dan berlaku di semua halaman.
+API key dan pengaturan dibagi antar halaman (disimpan di browser). Naskah halaman Cerita disimpan terpisah supaya tidak menimpa naskah di halaman lain.
 
 ## Alur di /studio
 1. **Naskah & suara**: tulis naskah (adegan dipisah baris kosong), lalu **Generate** suara. Atau **Impor audio jadi** (MP3/WAV) supaya tidak memakai kuota suara. Batas adegan pada audio impor dideteksi dari jeda, lalu diperkirakan dari panjang teks, dan bisa digeser per adegan.
 2. **Visual**: pilih gaya dan jenis prompt (Gambar atau Video), lalu **Rencanakan visual**. Gemini membuat **master prompt** (mengunci gaya, palet, pencahayaan, subjek berulang) dan isi tiap adegan. Master dipasang di depan setiap prompt, jadi hasilnya konsisten. Master bisa dikunci dan dipakai ulang untuk video lain. Tool ini tidak membuat gambar atau video, hanya prompt untuk dipakai di generator text-to-image/video pilihanmu.
 3. **Paket CapCut**: unduh MP3/WAV, salin durasi gambar per adegan, dan ringkasan (teks + prompt final + waktu) sebagai teks atau file `.txt`.
 
+## Alur di /cerita
+1. **Daftar pemeran**: bawaan Narator, Pemeran 1, Pemeran 2. Tiap pemeran punya nama, suara (label pria/wanita), dan emosi bawaan. Tombol ▶ untuk tes suara, **+ Tambah pemeran** sampai 8. Ganti nama pemeran otomatis mengganti nama itu di naskah.
+2. **Tulis cerita**: satu baris = satu ucapan, format `Nama: teks`. Teks tanpa nama (setelah baris kosong) dibaca Narator. Baris lanjutan tanpa nama menyambung ucapan sebelumnya. Emosi per baris ditulis di kurung: `Sari (bisik): ...` (ceria, serius, penasaran, bisik, santai, dramatis, tegas, hangat, antusias, atau tulis bebas). Ketuk nama di atas kolom naskah untuk menyisipkannya. Nama yang belum terdaftar diberi peringatan dengan tombol tambah.
+3. **Generate**: sekali klik membuat semua baris, tiap baris dengan suara pemerannya, lalu digabung jadi satu audio (MP3/WAV). Gagal atau limit di tengah? Ganti key, tekan **Lanjutkan**, baris yang sudah jadi dilewati. Mengganti suara satu pemeran lalu menekan **Perbarui suara** hanya membuat ulang baris pemeran itu.
+
+Tiap baris adalah satu request, jadi cerita 30 baris memakai 30 request kuota.
+
 ## Di CapCut (HP)
 - Impor audio. Atur panjang tiap klip sesuai "gambar … dtk" (sudah termasuk jeda antar adegan, totalnya sama dengan panjang audio).
 - CapCut HP tidak bisa impor SRT. Subtitle lewat *Auto captions*.
 
 ## File
-`index.html`, `studio.html` (halaman), `style.css`, `theme.js`, `markup.js`, `core.js`, `studio.js` (kode bersama), `vercel.json` (alamat `/studio` tanpa `.html`).
+`index.html`, `studio.html`, `cerita.html` (halaman), `style.css`, `theme.js`, `markup.js`, `core.js` (kode bersama), `studio.js`, `story.js` (khusus halaman), `vercel.json` (alamat `/studio` dan `/cerita` tanpa `.html`).
 
 ## Deploy (dari HP)
 1. GitHub: unggah semua file (Add file → Upload files → pilih semua), lalu Commit.
