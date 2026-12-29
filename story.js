@@ -25,7 +25,7 @@ function castRe(){
 function emoPhrase(x){x=x.trim();const k=x.toLowerCase();const e=EMOS.find(e=>e[0]===k||e[1].toLowerCase()===k);return e?e[2]:x}
 function parseStory(){
   const re=castRe(),out=[];let cur=null,afterBlank=true;
-  for(const raw of $('#script').value.split('\n')){
+  for(const raw of sfxPre($('#script').value).split('\n')){
     const ln=raw.trim();
     if(!ln){afterBlank=true;continue}
     const m=ln.match(re);
@@ -38,7 +38,7 @@ function parseStory(){
   }
   const res=[];
   out.forEach(t=>{const x=t.text.trim();if(x)splitLong(x).forEach(p=>res.push({cid:t.cid,emo:t.emo,text:p}))});
-  return res;
+  return sfxPost(res,t=>t.text,(t,x)=>({...t,text:x}));
 }
 function unknownNames(){
   const known=new Set(cast.map(c=>nm(c).toLowerCase())),found=new Map();
@@ -64,7 +64,7 @@ HK.resolve=s=>{
   return{voice:c.voice,style,sig:c.id+'|'+c.voice+'|'+style};
 };
 HK.stale=s=>!!(s.pcm&&s.sig&&HK.resolve(s).sig!==s.sig);
-HK.stats=()=>renderUnk();
+{const prev=HK.stats;HK.stats=()=>{prev&&prev();renderUnk()}}
 
 /* ---------- daftar pemeran ---------- */
 const ICO_X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';

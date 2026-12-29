@@ -71,7 +71,21 @@ function splitLong(t){
   for(const s of sents){if(cur&&(cur+s).length>MAXCHARS){out.push(cur.trim());cur=''}cur+=s}
   if(cur.trim())out.push(cur.trim());return out;
 }
-function parseScenes(){if(HK.parse)return HK.parse();return $('#script').value.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean).flatMap(splitLong)}
+/* Pembungkus aman untuk SFX: kalau sfx.js tidak ada atau error, tag dibuang dan parsing berjalan seperti biasa. */
+const SFX_TAG=/\[\s*(?:sfx|efek)\s*:[^\]\n]*\]/gi;
+function sfxPre(raw){
+  const X=window.SFX;if(!X)return raw.replace(SFX_TAG,'');
+  try{return X.pre(raw)}catch(e){if(X.fail)X.fail(e);return raw.replace(SFX_TAG,'')}
+}
+function sfxPost(items,get,set){
+  const X=window.SFX;if(!X)return items;
+  try{return X.post(items,get,set)}catch(e){if(X.fail)X.fail(e);return items.map(it=>set(it,get(it).replace(/\uE000\d+\uE001/g,'')))}
+}
+function parseScenes(){
+  if(HK.parse)return HK.parse();
+  const items=sfxPre($('#script').value).split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean).flatMap(splitLong);
+  return sfxPost(items,s=>s,(s,x)=>x);
+}
 function applyDict(text){
   const lines=$('#dict').value.split('\n');
   for(const ln of lines){
@@ -86,7 +100,7 @@ function styleStr(){
   return[e,TEMPO[S.tempo],$('#ctx').value.trim()].filter(Boolean).join('. ');
 }
 function updateStats(){
-  const t=$('#script').value;const words=(t.trim().match(/\S+/g)||[]).length;const sc=parseScenes().length;
+  const t=$('#script').value;const words=(t.replace(/\[\s*(?:sfx|efek)\s*:[^\]\n]*\]/gi,'').trim().match(/\S+/g)||[]).length;const sc=parseScenes().length;
   $('#sWords').textContent=words+' kata';$('#sChars').textContent=t.length+' karakter';
   const d=Math.round(words/WPS),u=STORY?'baris':'adegan';$('#sDur').textContent='≈ '+d+' dtk';$('#sScenes').textContent=sc+' '+u;
   $('#bInfo').textContent=sc+' '+u+' · ≈ '+d+' dtk';
@@ -275,7 +289,8 @@ async function tts(text,style,voice,signal,onWait){
 /* ---------- generate ---------- */
 function needKey(){if(getKey())return false;HK.beforeKey();$('#keyBox').open=true;$('#keyCard').scrollIntoView({block:'center'});toast('Masukkan API key Gemini dulu.','err');return true}
 const isStale=s=>!!(HK.stale&&HK.stale(s));
-function canResume(){return !S.imported&&S.scenes.length>0&&S.scenes.some(s=>!s.pcm||isStale(s))&&(()=>{const p=parseScenes();return p.length===S.scenes.length&&p.every((t,i)=>t===S.scenes[i].text&&(!HK.same||HK.same(S.scenes[i],i)))})()}
+function sameScript(){const p=parseScenes();return p.length===S.scenes.length&&p.every((t,i)=>t===S.scenes[i].text&&(!HK.same||HK.same(S.scenes[i],i)))}
+function canResume(){return !S.imported&&S.scenes.length>0&&S.scenes.some(s=>!s.pcm||isStale(s))&&sameScript()}
 function goLabel(){if(S.busy)return 'Batal';if(canResume())return S.scenes.every(s=>s.pcm)?'Perbarui suara':'Lanjutkan';return S.scenes.length?'Generate ulang':'Generate'}
 function setBusy(b){S.busy=b;$('#goTxt').textContent=goLabel();if(!b){$('#go').style.setProperty('--p','0%');updateStats()}}
 async function genScene(i,onWait){
@@ -294,6 +309,7 @@ async function generateAll(){
   const parts=parseScenes();if(!parts.length){toast('Naskah masih kosong.','err');$('#script').focus();return}
   if(audio&&!audio.paused)audio.pause();
   if(canResume()){
+    if(window.SFX)S.sfx=SFX.take();
     S.abort=new AbortController();setBusy(true);
     await runQueue(0,-1,true);
     return;
@@ -301,6 +317,7 @@ async function generateAll(){
   S.imported=null;$('#gap').disabled=false;
   S.scenes=parts.map(t=>({text:t,pcm:null,err:null,busy:false,start:0,dur:0}));
   if(HK.decorate)HK.decorate(S.scenes);
+  S.sfx=window.SFX?SFX.take():[];
   buildScenesUI();$('#result').hidden=false;rebuild();
   S.abort=new AbortController();setBusy(true);
   $('#result').scrollIntoView({block:'start'});
@@ -345,10 +362,14 @@ function rebuild(){
     out=S.imported.pcm;const bd=S.imported.bounds;
     S.scenes.forEach((s,i)=>{const a=Math.round(bd[i]*rate),z=i<bd.length-1?Math.round(bd[i+1]*rate):out.length;s.start=a/rate;s.dur=(z-a)/rate;s.pcm=out.subarray(a,z)});
   }else{
-    const gapN=Math.round(S.gap*rate);const ready=S.scenes.filter(s=>s.pcm);
-    let total=0;ready.forEach((s,k)=>{total+=s.pcm.length+(k<ready.length-1?gapN:0)});
-    out=new Int16Array(total);let p=0;
-    S.scenes.forEach(s=>{if(!s.pcm)return;s.start=p/rate;out.set(s.pcm,p);p+=s.pcm.length;s.dur=s.pcm.length/rate;p+=gapN;});
+    out=null;
+    if(HK.mix){try{out=HK.mix(rate)}catch(e){out=null;if(HK.mixFail)HK.mixFail(e)}}   // SFX; gagal -> gabung biasa
+    if(!out){
+      const gapN=Math.round(S.gap*rate);const ready=S.scenes.filter(s=>s.pcm);
+      let total=0;ready.forEach((s,k)=>{total+=s.pcm.length+(k<ready.length-1?gapN:0)});
+      out=new Int16Array(total);let p=0;
+      S.scenes.forEach(s=>{if(!s.pcm)return;s.start=p/rate;out.set(s.pcm,p);p+=s.pcm.length;s.dur=s.pcm.length/rate;p+=gapN;});
+    }
   }
   S.merged=out;S.total=out.length/rate;
   const wasT=audio.currentTime||0,wasP=!audio.paused;
