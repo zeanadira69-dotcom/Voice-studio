@@ -81,9 +81,20 @@ const BI={
   bel:{g:.7,mk(){const x=buf(2.6);[[880,1,2.2],[1318.5,.6,3],[1760,.4,4],[2217,.25,5.5],[3520,.12,8]].forEach(([f,a,d])=>{for(let i=0;i<x.length;i++){const t=i/R;x[i]+=a*Math.sin(TAU*f*t)*Math.exp(-t*d)*Math.min(1,t/.003)}});return x}},
   whoosh:{g:.7,mk(){const x=noise(1.3,61);let y=0;for(let i=0;i<x.length;i++){const f=i/x.length,s=Math.sin(Math.PI*f);y+=(.02+.45*s*s)*(x[i]-y);x[i]=y*Math.pow(s,1.4)}return x}},
   ledakan:{g:.8,mk(){const n=2.8,x=buf(n);let ph=0;for(let i=0;i<x.length;i++){const t=i/R;ph+=TAU*(30+70*Math.exp(-t*6))/R;x[i]=Math.sin(ph)*Math.exp(-t*2.4)}const r=pk(lp(noise(n,71),.08),.8);shape(r,t=>(1-Math.exp(-t*80))*Math.exp(-t*2));const c=pk(hp(noise(.2,72),.25),.6);shape(c,t=>Math.exp(-t*25));add(x,r,0);add(x,c,0);return x}},
-  klik:{g:.8,mk(){return shape(hp(noise(.06,81),.3),t=>Math.exp(-t*140))}}
+  klik:{g:.8,mk(){return shape(hp(noise(.06,81),.3),t=>Math.exp(-t*140))}},
+  naik:{g:.6,mk(){const n=2.2,x=noise(n,91);let y=0;for(let i=0;i<x.length;i++){const f=i/x.length;y+=(.03+.6*f*f)*(x[i]-y);x[i]=y}let ph=0;for(let i=0;i<x.length;i++){const f=i/x.length;ph+=TAU*(180+1400*f*f)/R;x[i]=x[i]*1.6*f+Math.sin(ph)*.25*f}return shape(x,(t,f)=>Math.min(1,(1-f)/.04))}},
+  turun:{g:.6,mk(){const n=1.4,x=noise(n,92);let y=0,ph=0;for(let i=0;i<x.length;i++){const f=i/x.length;y+=(.5*Math.pow(1-f,2)+.02)*(x[i]-y);ph+=TAU*(1200*Math.pow(1-f,2)+120)/R;x[i]=(y*1.5+Math.sin(ph)*.3)*Math.pow(1-f,1.3)*Math.min(1,f/.02)}return x}},
+  impak:{g:.9,mk(){const n=2,x=buf(n);let ph=0;for(let i=0;i<x.length;i++){const t=i/R;ph+=TAU*(40+120*Math.exp(-t*14))/R;x[i]=Math.sin(ph)*Math.exp(-t*3.2)}const c=pk(hp(noise(.5,93),.1),.7);shape(c,t=>Math.exp(-t*12));const r=pk(lp(noise(n,94),.1),.5);shape(r,t=>Math.exp(-t*3));add(x,c,0);add(x,r,0);return x}},
+  pop:{g:.8,mk(){const x=buf(.15);let ph=0;for(let i=0;i<x.length;i++){const t=i/R;ph+=TAU*(900*Math.exp(-t*45)+180)/R;x[i]=Math.sin(ph)*Math.exp(-t*30)}return x}},
+  notif:{g:.7,mk(){const x=buf(.9);[[0,1046.5],[.13,1568]].forEach(([t0,f])=>{const at=Math.round(t0*R),k=buf(.7);for(let i=0;i<k.length;i++){const t=i/R;k[i]=(Math.sin(TAU*f*t)+.3*Math.sin(TAU*f*2*t))*Math.exp(-t*7)*Math.min(1,t/.003)}add(x,k,at)});return x}},
+  swipe:{g:.7,mk(){const x=noise(.4,95);let y=0;for(let i=0;i<x.length;i++){const f=i/x.length,s=Math.sin(Math.PI*f);y+=(.05+.6*s)*(x[i]-y);x[i]=y*Math.pow(s,.9)}return x}},
+  tepuk:{g:.8,mk(){const x=buf(1.2);[0,.22,.45,.66].forEach((t0,j)=>{const at=Math.round(t0*R),c=pk(hp(lp(noise(.18,96+j),.6),.15),.8);shape(c,t=>Math.exp(-t*38)*(1+.5*Math.sin(TAU*90*t)));add(x,c,at,.8+.2*(j%2))});return x}},
+  detak:{g:.9,mk(){const x=buf(3);[0,.8,1.6,2.4].forEach(t0=>[0,.2].forEach((d,j)=>{const at=Math.round((t0+d)*R),k=buf(.2);for(let i=0;i<k.length;i++){const t=i/R;k[i]=Math.sin(TAU*(j?50:62)*t)*Math.exp(-t*22)}add(x,k,at,j?.7:1)}));return x}},
+  glitch:{g:.6,mk(){const x=buf(.7),r=rng(97);let at=0;while(at<x.length){const len=Math.round((.01+Math.abs(r())*.05)*R),f=200+Math.abs(r())*2500,sq=r()>0;for(let i=0;i<len&&at+i<x.length;i++){const t=i/R;x[at+i]=(sq?Math.sign(Math.sin(TAU*f*t)):r())*.5*Math.min(1,(len-i)/200)}at+=len+Math.round(Math.abs(r())*.03*R)}return x}},
+  salah:{g:.6,mk(){const x=buf(.55);[[0,.25,196],[.28,.25,147]].forEach(([t0,d,f])=>{const at=Math.round(t0*R),k=buf(d);for(let i=0;i<k.length;i++){const t=i/R;k[i]=Math.sign(Math.sin(TAU*f*t))*.5*Math.min(1,t/.005,(d-t)/.02)}add(x,k,at)});return x}},
+  benar:{g:.7,mk(){const x=buf(1.1);[[0,659.3],[.15,830.6],[.3,1318.5]].forEach(([t0,f])=>{const at=Math.round(t0*R),k=buf(.8);for(let i=0;i<k.length;i++){const t=i/R;k[i]=(Math.sin(TAU*f*t)+.25*Math.sin(TAU*f*2*t))*Math.exp(-t*5)*Math.min(1,t/.003)}add(x,k,at)});return x}}
 };
-const ALIAS={pintu:'ketuk',ketukan:'ketuk',guntur:'petir',lonceng:'bel',ding:'bel',jalan:'langkah',boom:'ledakan',click:'klik'};
+const ALIAS={pintu:'ketuk',ketukan:'ketuk',guntur:'petir',lonceng:'bel',ding:'bel',jalan:'langkah',boom:'ledakan',click:'klik',riser:'naik',up:'naik',down:'turun',hit:'impak',tinju:'impak',swish:'swipe',geser:'swipe',clap:'tepuk',tepukan:'tepuk',jantung:'detak',heartbeat:'detak',error:'salah',buzzer:'salah',sukses:'benar',success:'benar',ting:'notif'};
 const toPcm=(x,peak=.9)=>{pk(x,peak);const o=new Int16Array(x.length);for(let i=0;i<x.length;i++)o[i]=Math.max(-32768,Math.min(32767,Math.round(x[i]*32767)));return o};
 const BC={};
 const builtin=n=>BC[n]||(BC[n]={name:n,builtin:true,pcm:toPcm(BI[n].mk()),rate:R,g:BI[n].g});

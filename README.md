@@ -29,7 +29,7 @@ Tiap baris adalah satu request, jadi cerita 30 baris memakai 30 request kuota.
 
 ## Efek suara (SFX)
 Tulis tag di naskah, di halaman mana pun: `[sfx: nama]`, `[sfx: nama, 40]` (volume 40%), `[sfx: nama, sendiri]` (efek diputar dulu, suara menunggu). Tag di akhir kalimat/paragraf berbunyi saat adegan berikutnya mulai; tag di tengah kalimat berbunyi di posisi kira-kira sesuai letaknya; tag di paling akhir naskah berbunyi setelah suara terakhir. Tag tidak ikut dibaca dan tidak memakai kuota.
-- **Bawaan**: hujan, angin, petir, ketuk, langkah, bel, whoosh, ledakan, klik (alias: pintu, guntur, lonceng, ding, jalan, boom, click). Dibuat langsung di browser.
+- **Bawaan** (20, dibuat langsung di browser): hujan, angin, petir, ketuk, langkah, bel, whoosh, ledakan, klik; transisi/aksen: naik, turun, impak, pop, notif, swipe, tepuk, detak, glitch, salah, benar. Alias: pintu, guntur, lonceng, ding, jalan, boom, click, riser, up, down, hit, swish, geser, clap, jantung, heartbeat, error, buzzer, sukses, success, ting.
 - **Upload sendiri**: kartu Efek suara, tombol upload (maks 8 MB, 30 dtk). Nama = nama file, tersimpan di browser. Ketuk chip untuk menyisipkan tag, ▶ untuk tes, × untuk hapus.
 - **Volume**: Pelan/Sedang/Keras. **Terapkan SFX** mencampur ulang tanpa generate suara (selama teks naskah tidak berubah).
 - **Fallback**: tombol **SFX aktif/mati** mengembalikan perilaku sebelumnya (tag diabaikan, audio polos). Kalau SFX error, otomatis dimatikan dan audio tetap jadi. Kalau `sfx.js` gagal dimuat, semua tetap jalan seperti biasa.
