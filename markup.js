@@ -207,11 +207,27 @@ PVH.storyCtx=`<section class="card">
   <textarea id="ctx" aria-label="Suasana cerita" class="sm" placeholder="Dongeng malam hari, nada tenang dan hangat"></textarea>
   <p class="hint">Berlaku untuk semua suara. Tulis singkat, cukup suasana atau cara bercerita.</p>
 </section>`;
+PVH.sfx=`<section class="card" id="sfxCard">
+  <div class="head"><span class="pill">Opsional</span><h2>Efek suara (SFX)</h2><span class="ok" id="sfxState">● SFX AKTIF</span></div>
+  <div id="sfxBody">
+    <p class="hint" style="margin-top:0">Tulis <b>[sfx: nama]</b> di naskah. Efek mulai berbunyi di titik tag itu dan boleh tumpang tindih dengan suara. Volume: <b>[sfx: hujan, 40]</b>. Diputar sendiri (suara menunggu): <b>[sfx: langkah, sendiri]</b>. Tag di akhir naskah berbunyi setelah suara terakhir.</p>
+    <label class="f">Pustaka (ketuk nama untuk menyisipkan, ▶ untuk mendengar)</label>
+    <div class="chips" id="sfxList"></div>
+    <div class="row" style="margin-top:14px;flex-wrap:wrap"><label class="btn sm" for="sfxUp">+ Upload SFX</label><input id="sfxUp" type="file" accept="audio/*" multiple hidden></div>
+    <label class="f" style="margin-top:16px">Volume SFX</label>
+    <div class="seg" id="sfxVol"><button type="button" data-v="40">Pelan</button><button type="button" data-v="70">Sedang</button><button type="button" data-v="100">Keras</button></div>
+    <div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn sm" id="sfxApply" type="button">Terapkan SFX</button></div>
+    <p class="hint">Ubah tag saja tanpa mengubah teks? Tekan <b>Terapkan SFX</b>, tanpa perlu generate suara lagi.</p>
+    <p class="hint" id="sfxInfo"></p><p class="hint" id="sfxWarn" style="color:var(--err)" hidden></p>
+  </div>
+  <div class="row" style="margin-top:16px;flex-wrap:wrap"><button class="btn sm" id="sfxToggle" type="button" aria-pressed="true">Matikan SFX (kembali ke versi sebelumnya)</button></div>
+  <p class="hint">Kalau SFX bermasalah, matikan di sini: tag diabaikan dan audio digabung seperti sebelumnya. Kalau terjadi error, SFX mati sendiri.</p>
+</section>`;
 PVH.mount=function(){
   const page=document.body.dataset.page,hdr=document.getElementById('hdr'),app=document.getElementById('app'),studio=page==='studio';
   hdr.innerHTML=PVH.header(page);
-  if(page==='story'){app.innerHTML=PVH.key(false)+PVH.cast+PVH.storyScript+PVH.storyFx+PVH.storyCtx+PVH.dict+PVH.result;return}
-  const base=PVH.key(studio)+PVH.script+PVH.voice+PVH.emo+PVH.ctx+PVH.dict;
+  if(page==='story'){app.innerHTML=PVH.key(false)+PVH.cast+PVH.storyScript+PVH.storyFx+PVH.storyCtx+PVH.dict+PVH.sfx+PVH.result;return}
+  const base=PVH.key(studio)+PVH.script+PVH.voice+PVH.emo+PVH.ctx+PVH.dict+PVH.sfx;
   app.innerHTML=studio?PVH.tabs+'<div data-tab="1">'+base+PVH.imp+PVH.result+'</div>'+PVH.viz+PVH.pack:base+PVH.result;
 };
 PVH.mount();
